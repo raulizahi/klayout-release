@@ -1,5 +1,12 @@
 > **Binary release** — prebuilt `klayout` and `kplace`
-> executables. Nothing to build: run `./klayout`. Keep both
+> executables for macOS on Apple Silicon (arm64).
+> Links against the system libSystem only; no other dependencies.
+> Other platforms and distributions: build from the source
+> repository when authorized by Seagull Work, Inc.
+> **This package contains executables only — no source
+> code is included or implied.** The `klayout` and `kplace`
+> binaries and this README are the entire distribution.
+> Nothing to build here: run `./klayout`. Keep both
 > binaries in the same directory: klayout invokes kplace for
 > auto-placement and re-invokes itself for parallel attempts
 > (install on PATH or run from their directory). kicad-cli
