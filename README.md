@@ -5,7 +5,10 @@
 > repository when authorized by Seagull Work, Inc.
 > **This package contains executables only — no source
 > code is included or implied.** The `klayout` and `kplace`
-> binaries and this README are the entire distribution.
+> binaries and this README are the entire distribution:
+> there is no source tree, no Makefile, and nothing here
+> that can be compiled, rebuilt, or modified. The binaries
+> are the only form of the program you receive.
 > Nothing to build here: run `./klayout`. Keep both
 > binaries in the same directory: klayout invokes kplace for
 > auto-placement and re-invokes itself for parallel attempts
@@ -14,7 +17,10 @@
 > DRC acceptance gates, zone-fill verification for the
 > pour stitching, and the fab exports (gerbers, drill,
 > pick-and-place, IPC-D-356).
-> The Building section applies to the source repository only.
+> The Building section below documents the source repository
+> and cannot be followed against this package: `make` has no
+> sources to act on. It is retained only to describe how the
+> shipped binaries were produced.
 
 # klayout
 
