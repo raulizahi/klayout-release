@@ -17,10 +17,8 @@
 > DRC acceptance gates, zone-fill verification for the
 > pour stitching, and the fab exports (gerbers, drill,
 > pick-and-place, IPC-D-356).
-> The Building section below documents the source repository
-> and cannot be followed against this package: `make` has no
-> sources to act on. It is retained only to describe how the
-> shipped binaries were produced.
+> The build instructions carried by the source repository are
+> omitted from this README: there is nothing here to compile.
 
 # klayout
 
@@ -38,21 +36,6 @@ boards/                          routed/
   amp.kicad_pcb        klayout      amp.kicad_pcb   (+ tracks, vias)
   amp.kicad_pro       ------->     amp.kicad_pro   (copied)
   amp.kicad_sch                    amp.kicad_sch   (copied)
-```
-
-## Building
-
-```sh
-make                     # builds ./klayout (cc, -std=c99)
-make test                # routes the boards in test/ into test/routed/
-make regression-testing  # routes every board under test/regression/
-                         # (each subdir may carry a `flags` file with its
-                         # klayout options: two_res, temp_keychain,
-                         # cannonball, xlator, and regulator) and
-                         # checks baseline + DRC gates
-make release             # packages release/ (klayout + kplace + README)
-                         # and klayout-release.tar.gz
-make clean
 ```
 
 ## Status
@@ -999,14 +982,14 @@ wobble grid searches produce (6× fewer segments on large boards).
 
 ## Verifying results
 
-KiCad's command-line DRC is the ground truth. `make regression-testing`
+KiCad's command-line DRC is the ground truth. The regression suite in the source repository
 closes the loop automatically: after checking each routed board against
 its baseline, it runs `kicad-cli pcb drc --severity-error` on both the
 input and the output, and fails unless the routed board has **0
 unconnected items** and **no violations beyond those already present in
 the input** (pre-existing footprint defects are not the router's fault,
 but anything the router adds is). `kicad-cli` is found on PATH or at the
-standard macOS location; override with `make KICAD_CLI=... regression-testing`.
+standard macOS location; override with the `KICAD_CLI` environment variable.
 
 **Baselines require kicad-cli, and are only comparable against runs that
 had it.** Without kicad-cli the suite still runs and still compares
