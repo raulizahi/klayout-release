@@ -3,20 +3,31 @@
 > Links against the system libSystem only; no other dependencies.
 > Other platforms and distributions: build from the source
 > repository when authorized by Seagull Work, Inc.
-> **This package contains executables only — no source
-> code is included or implied.** The `klayout` and `kplace`
-> binaries and this README are the entire distribution:
-> there is no source tree, no Makefile, and nothing here
-> that can be compiled, rebuilt, or modified. The binaries
-> are the only form of the program you receive.
-> Nothing to build here: run `./klayout`. Keep both
-> binaries in the same directory: klayout invokes kplace for
-> auto-placement and re-invokes itself for parallel attempts
-> (install on PATH or run from their directory). kicad-cli
-> from KiCad 10, found via PATH or KICAD_CLI, enables the
-> DRC acceptance gates, zone-fill verification for the
-> pour stitching, and the fab exports (gerbers, drill,
-> pick-and-place, IPC-D-356).
+> **This package contains executables and one example
+> KiCad board — no source code is included or implied.**
+> The `klayout` and `kplace` binaries, this README, the
+> `LICENSE` and the `example/` board they route are the
+> entire distribution: there is no source tree, no
+> Makefile, and nothing here that can be compiled,
+> rebuilt, or modified. The example is design input for
+> the tool, not program source. The binaries are the only
+> form of the program you receive.
+> Nothing to build here: route the included board with
+> `./klayout --input-dir example --output-dir out --resize-pcb`.
+> Keep both binaries in the same directory: klayout invokes
+> kplace for auto-placement and re-invokes itself for parallel
+> attempts (install on PATH or run from their directory).
+> kicad-cli from KiCad 10, found via PATH or KICAD_CLI,
+> enables the DRC acceptance gates, zone-fill verification
+> for the pour stitching, and the fab exports (gerbers,
+> drill, pick-and-place, IPC-D-356).
+> **Trial software, no warranty** — free to evaluate, and
+> the layouts it produces are yours to use for anything,
+> commercially included. Nothing it outputs is guaranteed
+> or has been reviewed by an engineer: a clean DRC report
+> is this program grading its own work, not an assurance
+> that a board is manufacturable or safe. Verify every
+> layout before you build it. Full terms in `LICENSE`.
 > The build instructions carried by the source repository are
 > omitted from this README: there is nothing here to compile.
 
@@ -99,6 +110,26 @@ MIPI CSI/DSI and unknown standards 0.1 mm intra-pair, USB 1.25 mm,
 Ethernet MDI 1.3 mm. The SI itemization prints each pair's own
 budget with its shortfall.
 
+### DDR interfaces
+
+A DDR memory interface is detected from net names alone: byte lanes
+(DQ by index/8 with their DM/DQM/LDM/UDM masks) assemble around their
+DQS strobe pairs, and the address/command group (A*/BA/RAS/CAS/WE/
+CS/CKE/ODT/ACT/PAR/RESET, token-boundary matched so CKE never reads
+as CK) assembles around the CK pair. The detected spec is written to
+the output as `diffpairs.json` — promote it next to the input to make
+it authoritative; a hand-written file disables detection. Groups are
+length-matched after pair matching (0.635 mm members-to-strobe,
+2.0 mm addr/cmd-to-CK), pairs route at 100 ohm differential, and the
+DDR report itemizes each group's worst skew in the SI gates.
+
+### The SI completion map
+
+Boards with pairs or DDR groups print a titled legend of every
+matched signal, then one `Y`/`N` row per placement attempt as it
+lands — which signals routed, which missed, misses named. On a
+72-bit ECC DDR that is a 160-column live view of the campaign.
+
 ### Grounds by any name
 
 Ground detection understands the common dialects: `GND`/`AGND`/`DGND`,
@@ -106,6 +137,24 @@ the CMOS `VSS`/`AVSS`/`DVSS` family, `EARTH`. All of auto-plane
 selection, the "ground with no plane" note, the stackup role labels
 and the power-net exclusion share one recognizer, so an `avss`-only
 board gets its ground plane (or 1/2-layer flood fill) automatically.
+
+### Live-pour plane drops
+
+An SMD pad's via drop targets only the LIVE pour: per plane layer,
+the largest connected free region — under a dense BGA via field the
+foreign clearance halos overlap into a moat where the zone fill
+islands and is removed, and a via dropped there lands on bare
+laminate. The drop search targets every plane layer the net owns
+(a 6+ stack offers both its GND planes) and walks the escape out of
+the moat on whatever layer is cheapest before dropping.
+
+### Output rules match the routed copper
+
+When a fab sweep, `--fab`, or explicit flags resolve rules below the
+project's, the OUTPUT copy of the `.kicad_pro` gets its DRC floors
+(rules minimums and netclass floors, lowered only) rewritten to what
+was actually routed — KiCad's DRC judges the board that exists, not
+the board the project imagined.
 
 ### Iterate on any auto-placed board
 
@@ -220,6 +269,34 @@ per board and in total. `kicad-cli` is found via `$KICAD_CLI`, PATH, or
 the standard macOS install location; if it is missing the DRC report is
 skipped with a notice.
 
+### Example board
+
+The binary package ships one board to route, in `example/`: `Doorbell_PS`,
+the 2-layer revision of an 8–24 VAC doorbell-camera UPS — 48 nets, 184
+pads, every one of them staged outside the outline, so the run places the
+board before it routes it. Beside the board sit a `power.json` (12 rails,
+up to 6 A, widened to their IPC-2221 ampacity) and a `.kicad_kds` design
+file carrying 9 placement constraints, so one command exercises placement,
+ampacity widening, KDS constraints and flood-fill grounds together:
+
+```sh
+./klayout --input-dir example --output-dir out --resize-pcb
+```
+
+Up to eight placement attempts are made — one fewer at a time than the
+machine has cores, since the parent keeps one — and the first to meet
+every gate is kept, which on this board is normally attempt 1.
+`--resize-pcb` then shrinks the outline to the minimum DRC-legal rectangle
+around what was placed. Around a minute and a half on a two-core x86-64
+box. `out/` receives the routed
+board, its project and schematic, the footprint library, and
+`Doorbell_PS-klayout-result.json` with the run verdict. The expected
+finish is `0 error violation(s), 0 unconnected item(s)`.
+
+Because a `.kicad_kds` sits next to the input, the fab exports are left to
+the KiChad flow — pass `--fab-outputs` to get gerbers and drill files from
+this run anyway.
+
 ### Single-file mode
 
 ```sh
@@ -237,8 +314,10 @@ Routes one board. No project/schematic copying is done in this mode.
 | `--stack SPEC` | | Stackup by role, outermost first: `SIG-GND-SIG-GND:AGND-PWR-SIG` sets 6 layers, reserves a plane for every GND/PWR layer. `GND` defaults to net "GND"; `GND:AGND` names another ground; `GND:GND+AGND` groups split grounds (joined only at their ferrite bead) on one reserved layer; bare `PWR` lets the tool pick the biggest power-looking net and print its choice. Outer layers must be SIG. Use `,` separators when net names contain dashes. |
 | `--plane NETS:LAYER` | | Reserve an inner layer for one net (pours a zone; SMD pads get via drops) or a comma-separated group (routed as tracks). Repeatable. Other nets' vias still pass through. Inner layers only, so 1/2-layer boards have no reservation. |
 | `--route-all-layers` | | Ignore `--plane` specs: every layer open to every net. |
+| `--eight-angles-routing` | default | Octilinear copper (90/45-degree turns only) is the DEFAULT: the full campaign runs on-compass first, retries any-angle only when gates or pair budgets are missed, and restores the eight-angle result when the retry does no better. The explicit flag pins eight angles with no fallback; `KLAYOUT_ANGLES=any` skips straight to any-angle. Short pad-attach stubs may still angle as a connectivity last resort. |
+| `--square-wiggles` / `--sine-wiggles` / `--arc-wiggles` | arc | Length-matching meander shape. Arc serpentines (straight risers, true KiCad arc caps) are the default; square restores the rectangular teeth, sine the chord-sampled sinusoids. Every family caps amplitude at 3 track widths (clamped 0.15–2.5 mm) — length is bought with more periods, not tall teeth — and a meander leg may never touch its own net's copper beyond its chained neighbors (a self-crossing meander is a length lie). |
 | `--net NAME` | all | Route only the named net |
-| `--grid MM` | 0.1 | Routing grid pitch |
+| `--grid MM` | 0.1 | Routing grid pitch. Over the 80M-cell budget (big outlines × many layers) the pitch auto-coarsens through the standard steps with a log line; an explicit `--grid` pins the pitch exactly — the run refuses rather than coarsen. |
 | `--clearance MM` | project | Copper-to-copper clearance |
 | `--track MM` | project | Track width |
 | `--via-size MM` | project | Via pad diameter |
@@ -246,7 +325,7 @@ Routes one board. No project/schematic copying is done in this mode.
 | `--edge-clearance MM` | project | Copper to board edge clearance |
 | `--hole-clearance MM` | project | Copper to hole edge clearance |
 | `--via-cost MM` | 5.0 | Detour length the router will accept to avoid one via |
-| `--place-tries N` | 8 | Attempts in the iterate-until-done loop (placement seeds for staged boards, routing seeds for placed ones). Attempts run in PARALLEL, one process per attempt up to the core count; `KLAYOUT_SERIAL=1` forces one at a time. |
+| `--place-tries N` | 8 | Attempts in the iterate-until-done loop (placement seeds for staged boards, routing seeds for placed ones). Attempts run in PARALLEL, one process per attempt, defaulting to installed cores − 1; `KLAYOUT_PARALLEL=k` caps the width (12-layer grids run hundreds of MB each — oversubscribed memory page-fault-crawls), `KLAYOUT_SERIAL=1` forces one at a time. Children inherit the coordinator's RESOLVED design rules as explicit flags, so fab-floor and agent-adjusted runs behave identically in and out of the workers. |
 | `--seed N` | 1 | Base seed; attempt *t* uses N+t, so every run is reproducible |
 | `--resize-pcb` | | After routing, shrink the outline to the minimum DRC-legal rectangle around the design: copper, courtyards, silkscreen text, edge clearance |
 | `--board NAME` | all | Directory mode: process only this board (used by the parallel workers; handy standalone) |
@@ -331,6 +410,35 @@ routed board and the run verdict.
   bonded into; and the parent's final gate verdict is decided by the
   SHIPPED board's measurements, never by stale attempt-stage
   readings.
+
+### Learning loops
+
+Below-gates boards no longer just report — they learn, automatically
+(disable with `--no-learn`; the regression suite disables via
+`KLAYOUT_NO_LEARN` so references stay deterministic):
+
+- **Consulted parameter rounds.** A board below its gates triggers up
+  to three consultation rounds (a claude CLI with the banked research
+  and the agent log): one whitelisted knob change per round — seed,
+  place-tries, grid, track/clearance inside the legal band, plane
+  spec — applied and re-run. Across rounds the BEST board wins, never
+  the last: a failed experiment cannot displace an earlier better
+  result. `--agent N` still sets an explicit budget.
+- **Remembered tuning.** When a consulted round verifiably beats the
+  baseline run, the winning knobs are persisted to
+  `klayout-tuning.json` next to the input board — applied on every
+  future run at the lowest precedence (project rules and the command
+  line always win), with the reason recorded.
+- **Code evolution.** When no parameter fixes a board, the
+  consultation may propose an actual code change: a unified diff
+  restricted to the router's algorithm files (never the gates, DRC
+  calls, Makefile or test suite), applied in a git worktree, built,
+  and judged twice — the triggering board must meet its gates AND
+  the full regression suite must pass — before being adopted as its
+  own commit with provenance. Failures feed their evidence back for
+  a revised patch, three attempts per run, transcripts kept in
+  `.evolve/`. Evolution refuses to run on a dirty tree: it builds on
+  committed ground only.
 
 ### Fab capability sweep
 
@@ -770,11 +878,14 @@ in the input are reported as such and left alone.
 
 If `diffpairs.json` sits next to the input board (`{"pairs": [{"p":
 "NETP", "n": "NETN", ...}]}`), klayout length-matches each pair after
-routing using full wiggles — single-sided rectangular meanders inserted
-along the shorter member's longest straight segments (falling through
-to shorter segments when a run is corridor-locked beside its partner),
-every leg validated against the exact geometry — and reports aligned
-columns of P/N routed lengths and intra-pair skew.
+routing using full wiggles — single-sided serpentine meanders (arc
+caps by default; `--square-wiggles`/`--sine-wiggles` restore the
+older shapes) inserted along the shorter member's longest straight
+segments (falling through to shorter segments when a run is
+corridor-locked beside its partner), every leg validated against the
+exact geometry, amplitude capped at 3 track widths, self-crossings
+banned — and reports aligned columns of P/N routed lengths and
+intra-pair skew.
 
 Pairs are first attempted **coupled**: one centerline search per pair
 (partner nets merged so neither blocks, virtual track wide enough for
@@ -1009,3 +1120,24 @@ To check a board manually:
 ```sh
 kicad-cli pcb drc --severity-error -o report.txt routed/board.kicad_pcb
 ```
+
+## License
+
+Trial software, free to evaluate. `LICENSE` carries the terms; the two
+that matter most in practice:
+
+- **What it produces is yours.** Routed boards, gerbers, drill files,
+  pick-and-place, verdict JSON — use them for anything, personal or
+  commercial, no royalty and no attribution. Your input designs stay
+  yours too. The included example board is free to use and modify as
+  well.
+- **Nothing is guaranteed.** The software comes with no warranty, and a
+  run that reports zero DRC violations and every gate met is this
+  program grading its own work — not an assurance that a board is
+  correct, manufacturable, or safe. Placement, routing, ampacity
+  widening and impedance geometry are heuristics and can be confidently
+  wrong. Verify every layout independently before fabricating,
+  energizing, or selling it.
+
+Copyright (c) 2026 Seagull Work, Inc. Redistributing the executables,
+and use beyond evaluation, need separate terms — ask.
